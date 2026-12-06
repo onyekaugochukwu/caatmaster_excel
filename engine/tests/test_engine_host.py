@@ -161,3 +161,16 @@ def test_json_columns_round_trip(engine, tmp_path):
     assert doc["types"] == ["string", "number", "date", "bool"]
     assert doc["data"][1] == [1250.5, None]
     assert doc["data"][2] == [46023.0, 46024.5]
+
+
+def test_request_with_byte_order_mark(tmp_path):
+    """The C# client on Windows may prefix the first request with a BOM."""
+    e = Engine(tmp_path)
+    try:
+        e._id += 1
+        e.proc.stdin.write("\ufeff" + json.dumps({"jsonrpc": "2.0", "id": e._id, "method": "ping"}) + "\n")
+        e.proc.stdin.flush()
+        resp = json.loads(e.proc.stdout.readline())
+        assert resp.get("id") == e._id and "result" in resp, resp
+    finally:
+        e.close()

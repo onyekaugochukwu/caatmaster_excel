@@ -115,7 +115,10 @@ class Server:
     def serve(self, inp: TextIO) -> None:
         self._send({"jsonrpc": "2.0", "method": "ready", "params": self.ping()})
         for line in inp:
-            line = line.strip()
+            # .NET Framework's Process.StandardInput writer can emit a UTF-8
+            # byte-order mark before the first request on Windows; without
+            # stripping it the first request fails to parse.
+            line = line.lstrip("\ufeff").strip()
             if not line:
                 continue
             resp = self.handle(line)
@@ -133,5 +136,5 @@ def run(workdir: Optional[str] = None) -> None:
     # Keep the real stdout for protocol messages only.
     proto_out = io.TextIOWrapper(os.fdopen(os.dup(sys.stdout.fileno()), "wb"), encoding="utf-8", newline="\n")
     sys.stdout = sys.stderr
-    inp = io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8")
+    inp = io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8-sig")
     Server(Session(workdir), proto_out).serve(inp)

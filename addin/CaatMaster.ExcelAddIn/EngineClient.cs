@@ -148,7 +148,12 @@ namespace CaatMaster.ExcelAddIn
                         continue;
                     }
                     var idObj = Json.Get(msg, "id");
-                    if (idObj == null) continue;
+                    if (idObj == null)
+                    {
+                        // An error the engine could not tie to a request (e.g. unparseable input).
+                        Log.Error("Engine message without id: " + line);
+                        continue;
+                    }
                     var id = Convert.ToInt64(idObj);
                     if (!_pending.TryRemove(id, out var tcs)) continue;
 
