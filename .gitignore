@@ -1,0 +1,10 @@
+bin/
+obj/
+dist/
+build/
+*.user
+.vs/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+*.xll
