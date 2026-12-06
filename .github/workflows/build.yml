@@ -9,6 +9,7 @@ on:
 jobs:
   engine-tests:
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,6 +25,7 @@ jobs:
   addin:
     runs-on: windows-latest
     needs: engine-tests
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,6 +39,7 @@ jobs:
       - name: Build add-in (.xll, 32 and 64-bit, packed)
         run: dotnet build addin/CaatMaster.ExcelAddIn/CaatMaster.ExcelAddIn.csproj -c Release
       - name: Protocol smoke test (C# client against the real engine, no Excel)
+        timeout-minutes: 15
         shell: pwsh
         run: |
           pip install -e engine
@@ -45,6 +48,12 @@ jobs:
           $env:CAATMASTER_ENGINE_CWD = "$PWD/engine"
           & addin/ProtocolSmoke/bin/Release/net48/ProtocolSmoke.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Engine log (on failure)
+        if: failure()
+        shell: pwsh
+        run: |
+          Get-Content "$env:LOCALAPPDATA/CaatMaster/logs/engine.log" -Tail 80 -ErrorAction SilentlyContinue
+          Get-Content "$env:LOCALAPPDATA/CaatMaster/logs/addin.log" -Tail 40 -ErrorAction SilentlyContinue
       - name: Build engine (PyInstaller folder build)
         shell: pwsh
         run: |
@@ -52,6 +61,7 @@ jobs:
           cd engine
           pyinstaller --noconfirm caatmaster-engine.spec
       - name: Smoke test the frozen engine
+        timeout-minutes: 10
         shell: pwsh
         run: |
           $env:CAATMASTER_ENGINE_CMD = "$PWD/engine/dist/caatmaster-engine/caatmaster-engine.exe"

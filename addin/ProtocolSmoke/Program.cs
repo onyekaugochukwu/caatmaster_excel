@@ -11,17 +11,31 @@ using CaatMaster.ExcelAddIn;
 public static class Program
 {
     static int failures;
-    static void Check(bool ok, string what) { Console.WriteLine((ok ? "PASS " : "FAIL ") + what); if (!ok) failures++; }
+    static void Check(bool ok, string what) { Console.WriteLine((ok ? "PASS " : "FAIL ") + what); Console.Out.Flush(); if (!ok) failures++; }
+    static void Step(string what) { Console.WriteLine("... " + what); Console.Out.Flush(); }
 
     public static int Main()
     {
+        try { return Run(); }
+        catch (Exception ex)
+        {
+            Console.WriteLine("ERROR " + ex);
+            Console.Out.Flush();
+            return 2;
+        }
+    }
+
+    static int Run()
+    {
         var rng = new Random(7);
         var amounts = Enumerable.Range(0, 3000).Select(_ => Math.Round(Math.Pow(10, 1 + 6 * rng.NextDouble()), 2)).ToArray();
-        using (var engine = new EngineClient())
+        using (var engine = new EngineClient { StartupTimeout = TimeSpan.FromSeconds(120), CallTimeout = TimeSpan.FromMinutes(3) })
         {
+            Step("starting engine: " + Environment.GetEnvironmentVariable("CAATMASTER_ENGINE_CMD"));
             engine.EnsureStarted();
             Check(engine.ReadyInfo != null && Json.Int(engine.ReadyInfo, "protocol") == 1, "engine ready, protocol 1");
 
+            Step("list_operations");
             var ops = Json.Arr(engine.CallAsync("list_operations").Result);
             Check(ops.Length > 100, $"list_operations returned {ops.Length} operations");
 
@@ -35,6 +49,7 @@ public static class Program
             var path = Path.Combine(Path.GetTempPath(), "caat_smoke.json");
             t.Save(path);
 
+            Step("load_table");
             var loaded = engine.CallObjectAsync("load_table", new Dictionary<string, object> { ["name"] = "Journal", ["path"] = path, ["format"] = "json_columns" }).Result;
             var id = Json.Str(loaded, "dataset_id");
             Check(Json.Int(loaded, "rows") == amounts.Length, "load_table rows match");
