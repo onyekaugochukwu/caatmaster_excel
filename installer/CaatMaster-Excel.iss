@@ -66,8 +66,8 @@ function WaitForExcelClosed: Boolean;
 begin
   Result := True;
   while ExcelRunning do
-    if MsgBox('Please close Excel (save your work first), then click OK.' + #13#10 + 'Click Cancel to stop.',
-              mbInformation, MB_OKCANCEL) = IDCANCEL then
+    if SuppressibleMsgBox('Please close Excel (save your work first), then click OK.' + #13#10 + 'Click Cancel to stop.',
+              mbInformation, MB_OKCANCEL, IDCANCEL) = IDCANCEL then
     begin
       Result := False;
       Exit;
@@ -133,8 +133,9 @@ begin
   if CurUninstallStep = usUninstall then
   begin
     UnregisterAddIn;
-    if MsgBox('Also delete CaatMaster settings and logs?' + #13#10 + '(Shared with the CaatMaster desktop app if you use it. Your .caat projects are not touched.)',
-              mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+    { silent uninstalls keep settings (default answer: No) }
+    if SuppressibleMsgBox('Also delete CaatMaster settings and logs?' + #13#10 + '(Shared with the CaatMaster desktop app if you use it. Your .caat projects are not touched.)',
+              mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
     begin
       DelTree(ExpandConstant('{localappdata}\CaatMaster'), True, True, True);
       DeleteFile(ExpandConstant('{%USERPROFILE}\.caatmaster\settings.json'));

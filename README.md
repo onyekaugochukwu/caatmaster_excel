@@ -109,8 +109,13 @@ bundled inside that folder; nothing is installed system-wide.
 Uninstall from **Settings › Apps › CaatMaster for Excel**: it removes the folder and
 the Excel registration, and asks whether to also delete settings and logs.
 
-Releases are published automatically when a `v*` tag is pushed; every push to
-`main` also attaches the installer to its Actions run.
+### Publishing a release
+
+On GitHub: **Releases › Draft a new release**, type a new tag such as `v1.0.0`,
+**Publish release**. The build starts automatically and attaches
+`CaatMaster-Excel-Setup-<version>.exe` to that release about 15 minutes later.
+Every push to `main` also builds the installer; it is on the Actions run page
+under *Artifacts*.
 
 ## Known gaps (next steps)
 
