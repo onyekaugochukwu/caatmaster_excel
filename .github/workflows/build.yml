@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install engine host
-        run: pip install -e "engine[dev]"
+        run: pip install -e "engine[dev,ai]"
       - name: Engine host tests
         run: python -m pytest engine/tests -q
 
@@ -42,7 +42,7 @@ jobs:
         timeout-minutes: 15
         shell: pwsh
         run: |
-          pip install -e engine
+          pip install -e "engine[ai]"
           dotnet build addin/ProtocolSmoke/ProtocolSmoke.csproj -c Release
           $env:CAATMASTER_ENGINE_CMD = "python -m caatmaster_engine_host"
           $env:CAATMASTER_ENGINE_CWD = "$PWD/engine"

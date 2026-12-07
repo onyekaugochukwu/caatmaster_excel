@@ -4,10 +4,22 @@ CaatMaster's audit analytics inside Excel: a **CaatMaster** ribbon tab, a local
 engine that runs the same Python code as the CaatMaster desktop app, and native
 Excel results (tables and charts) that open without the add-in.
 
-> Status: **v0.1, first working slice.** Load a table, run any of the engine's
-> 140+ operations, Benford's Law with a native chart, DuckDB SQL, and
-> `=CAAT.BENFORD_MAD()` worksheet functions. Windows desktop Excel (Microsoft 365,
-> 2019, 2021, 2024), 32- and 64-bit.
+> Status: **v0.2.** Windows desktop Excel (Microsoft 365, 2019, 2021, 2024), 32- and 64-bit.
+
+## What you can do
+
+| Ribbon group | What it does |
+|---|---|
+| **Project** | New / Open / Save `.caat` projects, the same files the CaatMaster desktop app opens. **Parameters** (`{{materiality}}`…) for SQL and operation settings. |
+| **Data** | **Load Selection** from any range or table (loading it again replaces the data and replays the steps), **Import File** (CSV, Excel, JSON, Parquet, text, including files larger than a sheet), dataset picker, **Show Data** (one sheet per dataset, refreshed in place), **Steps Pane**. |
+| **Prepare** | **Transform** menus and **Find Operation** over all 143 engine operations; every operation opens one dialog with a form built by the engine and a live preview of the real result; apply as a step or as a new dataset. **SQL** (DuckDB over every dataset) and **Undo**. |
+| **Test** | **Benford** (live report and chart), **Audit Tests**, **IFRS · IAS · SOX** wizards (column-role mapping, thresholds, SoD conflict tables with templates), **Statistics**, **Machine Learning**. |
+| **Results** | **Findings** (every flag across datasets, flagged rows, the test report), **Chart** (14 chart types, inserted as pictures, optionally added to the report), **Report** (engagement report as a web page or workbook: overview, datasets, audit trail, test results, findings, charts). |
+| **AI** | **Assistant** pane: answers from the real data and read-only SQL, charts, and proposed steps/datasets that change nothing until you approve them. **Providers**: OpenAI, Claude, Gemini, DeepSeek, OpenRouter, Hugging Face, or local Ollama / LlamaCPP. |
+| **Output** | Convert `=CAAT.…` formulas to values for sharing; log folder. |
+
+Test results are written as plain Excel (tables, native charts, pictures), so
+workbooks open on machines without CaatMaster.
 
 ## How it works
 
@@ -17,7 +29,8 @@ Excel ── CaatMaster-AddIn.xll (C#, Excel-DNA, .NET Framework 4.8)
            │  JSON-RPC over stdin/stdout (no network ports, no firewall prompts)
            ▼
          caatmaster-engine.exe (Python, PyInstaller)
-           │  engine/caatmaster_engine_host: datasets, pipelines, Benford summary, SQL
+           │  engine/caatmaster_engine_host: a CaatMaster Project (.caat), pipelines,
+           │  forms/previews, reports, findings, charts, SQL, AI assistant
            ▼
          vendor/caatmaster_pyside/src  (git submodule: the desktop app's core/ and services/)
 ```
@@ -27,6 +40,11 @@ Excel ── CaatMaster-AddIn.xll (C#, Excel-DNA, .NET Framework 4.8)
   pinned as a git submodule. Fixes made there reach Excel by updating the submodule.
 - **Engine runs out of process.** A crash in a native library restarts the
   engine; Excel keeps running.
+- **Shared with the desktop apps.** Operation forms, parameter checks, previews,
+  test reports, findings, chart rendering, the engagement report and the AI
+  assistant are engine modules (`services/operation_forms.py`, `report_data.py`,
+  `chart_render.py`, `engagement_report.py`, `agent_runner.py`) used by both the
+  QML desktop app and this add-in.
 - **Menus come from the operation registry.** The Transform, All Tests,
   Statistics, Machine Learning and AI menus, and every operation dialog, are
   generated from `OPERATION_REGISTRY`, so new engine operations appear without
@@ -86,6 +104,7 @@ To install from that artifact: close Excel, unzip, run
 ## Known gaps (next steps)
 
 - Code signing and the MSI installer (see `docs/INSTALLER.md`).
-- Task panes (the Benford, SQL and operation dialogs are modal windows for now).
+- The engine handles one request at a time, so a long AI answer briefly queues other commands.
+- Ported dialogs still missing compared with the PySide app: financial-statement/XBRL import, fixed-width import, cleaning wizard, audit programs, rule library.
 - Arrow exchange from C# for very large ranges (the engine already supports it).
 - Engine bundle size: make ML/XBRL/AI optional components.

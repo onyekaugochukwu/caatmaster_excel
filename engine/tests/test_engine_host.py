@@ -60,7 +60,7 @@ def benford_sample(n=5000, seed=7):
 def test_ready_and_ping(engine):
     assert engine.ready["method"] == "ready"
     r = engine.call("ping")["result"]
-    assert r["protocol"] == 1
+    assert r["protocol"] == 2
 
 
 def test_list_operations_comes_from_registry(engine):
@@ -122,7 +122,7 @@ def test_errors_are_reported_not_fatal(engine):
     assert r["error"]["code"] == -32001
     r = engine.call("no_such_method")
     assert r["error"]["code"] == -32601
-    assert engine.call("ping")["result"]["protocol"] == 1  # still alive
+    assert engine.call("ping")["result"]["protocol"] == 2  # still alive
 
 
 def test_benford_summary_flags_spike():

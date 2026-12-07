@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using ExcelDna.Integration;
 
@@ -21,6 +22,13 @@ namespace CaatMaster.ExcelAddIn
         internal static List<Dictionary<string, object>> Operations { get; private set; }
         internal static string EngineStatus { get; private set; } = "Starting…";
 
+        /// <summary>Raised on Excel's main thread when datasets or the project change (task panes listen).</summary>
+        internal static event Action Changed;
+        internal static void RaiseChanged()
+        {
+            try { Changed?.Invoke(); } catch (Exception ex) { Log.Error("Changed handler", ex); }
+        }
+
         public void AutoOpen()
         {
             Log.Info("CaatMaster add-in loading");
@@ -34,6 +42,7 @@ namespace CaatMaster.ExcelAddIn
                     Operations = new List<Dictionary<string, object>>(Json.Objects(ops));
                     EngineStatus = "Ready";
                     Log.Info($"Engine ready with {Operations.Count} operations");
+                    await Commands.RefreshStateAsync().ConfigureAwait(false);
                 }
                 catch (Exception ex)
                 {
@@ -51,16 +60,31 @@ namespace CaatMaster.ExcelAddIn
         }
     }
 
-    /// <summary>Which engine dataset each Excel source maps to, and which is active.</summary>
+    /// <summary>The engine's project as last read (datasets in project order), and which dataset is active.</summary>
     internal sealed class State
     {
         public readonly Dictionary<string, Dictionary<string, object>> Datasets =
-            new Dictionary<string, Dictionary<string, object>>();   // dataset_id -> describe()
+            new Dictionary<string, Dictionary<string, object>>();   // dataset_id -> describe(), in project order
 
         public string ActiveDatasetId { get; set; }
+        public string ProjectName { get; private set; } = "Untitled project";
+        public string ProjectPath { get; private set; } = "";
+        public bool Dirty { get; set; }
 
         public Dictionary<string, object> Active =>
             ActiveDatasetId != null && Datasets.TryGetValue(ActiveDatasetId, out var d) ? d : null;
+
+        /// <summary>Replace everything with project_info() from the engine.</summary>
+        public void Load(Dictionary<string, object> info, string activateId = null)
+        {
+            ProjectName = Json.Str(info, "name", "Untitled project");
+            ProjectPath = Json.Str(info, "path");
+            Dirty = Json.Bool(info, "dirty");
+            Datasets.Clear();
+            foreach (var d in Json.Objects(Json.Get(info, "datasets"))) Datasets[Json.Str(d, "dataset_id")] = d;
+            if (activateId != null && Datasets.ContainsKey(activateId)) ActiveDatasetId = activateId;
+            else if (ActiveDatasetId == null || !Datasets.ContainsKey(ActiveDatasetId)) ActiveDatasetId = Datasets.Keys.FirstOrDefault();
+        }
 
         public void Remember(Dictionary<string, object> described)
         {
@@ -72,16 +96,6 @@ namespace CaatMaster.ExcelAddIn
         public IEnumerable<string> ColumnNames(Dictionary<string, object> described)
         {
             foreach (var c in Json.Objects(Json.Get(described, "columns"))) yield return Json.Str(c, "name");
-        }
-
-        public IEnumerable<string> NumericColumns(Dictionary<string, object> described)
-        {
-            foreach (var c in Json.Objects(Json.Get(described, "columns")))
-            {
-                var t = Json.Str(c, "dtype");
-                if (t.StartsWith("Float") || t.StartsWith("Int") || t.StartsWith("UInt") || t.StartsWith("Decimal"))
-                    yield return Json.Str(c, "name");
-            }
         }
     }
 }

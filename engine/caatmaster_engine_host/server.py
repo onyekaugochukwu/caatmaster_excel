@@ -58,22 +58,25 @@ class Server:
         self.session = session
         self.out = out
         self.running = True
-        self.methods: Dict[str, Callable[..., Any]] = {
-            "ping": self.ping,
-            "shutdown": self.shutdown,
-            "list_operations": session.list_operations,
-            "set_parameters": session.set_parameters,
-            "load_table": session.load_table,
-            "describe": session.describe,
-            "list_datasets": session.list_datasets,
-            "drop": session.drop,
-            "run_operation": session.run_operation,
-            "steps": session.steps,
-            "undo": session.undo,
-            "export": session.export,
-            "benford": session.benford,
-            "sql": session.sql,
-        }
+        names = [
+            # project
+            "project_info", "new_project", "update_project", "open_project", "save_project", "recent_projects",
+            "set_parameters", "get_parameters",
+            # datasets
+            "list_operations", "load_table", "excel_sheets", "import_file", "refresh_from_source", "describe",
+            "list_datasets", "drop", "rename_dataset", "duplicate_dataset", "column_profile", "column_values",
+            # operations and steps
+            "operation_form", "preview_operation", "run_operation", "steps", "undo", "delete_step", "move_step",
+            "set_step_enabled", "step_report",
+            # results
+            "export", "export_file", "benford", "findings", "test_runs", "sql_schema", "sql", "sql_as_step",
+            "chart_types", "chart", "export_report",
+            # AI
+            "ai_status", "ai_providers", "ai_save_provider", "ai_remove_provider", "ai_chat", "ai_create_dataset",
+            "ai_note", "ai_clear", "ai_install_demo",
+        ]
+        self.methods: Dict[str, Callable[..., Any]] = {"ping": self.ping, "shutdown": self.shutdown}
+        self.methods.update({n: getattr(session, n) for n in names})
 
     def ping(self) -> Dict[str, Any]:
         return {

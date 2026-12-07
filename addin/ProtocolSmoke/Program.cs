@@ -12,6 +12,12 @@ public static class Program
 {
     static int failures;
     static void Check(bool ok, string what) { Console.WriteLine((ok ? "PASS " : "FAIL ") + what); Console.Out.Flush(); if (!ok) failures++; }
+    static Dictionary<string, object> D(params object[] kv)
+    {
+        var d = new Dictionary<string, object>();
+        for (int i = 0; i + 1 < kv.Length; i += 2) d[(string)kv[i]] = kv[i + 1];
+        return d;
+    }
     static void Step(string what) { Console.WriteLine("... " + what); Console.Out.Flush(); }
 
     public static int Main()
@@ -33,7 +39,7 @@ public static class Program
         {
             Step("starting engine: " + Environment.GetEnvironmentVariable("CAATMASTER_ENGINE_CMD"));
             engine.EnsureStarted();
-            Check(engine.ReadyInfo != null && Json.Int(engine.ReadyInfo, "protocol") == 1, "engine ready, protocol 1");
+            Check(engine.ReadyInfo != null && Json.Int(engine.ReadyInfo, "protocol") == 2, "engine ready, protocol 2");
 
             Step("list_operations");
             var ops = Json.Arr(engine.CallAsync("list_operations").Result);
@@ -76,6 +82,47 @@ public static class Program
 
             var sql = engine.CallObjectAsync("sql", new Dictionary<string, object> { ["query"] = "SELECT COUNT(*) AS n FROM journal WHERE Amount >= 1000" }).Result;
             Check(Json.Int(sql, "rows") == 1, "sql over loaded dataset");
+
+            // ---- protocol 2: forms, previews, steps, reports, findings, charts, projects
+            Step("operation_form / preview_operation");
+            var form = engine.CallObjectAsync("operation_form", D("dataset_id", id, "operation_id", "audit_benford_law")).Result;
+            Check(Json.Objects(Json.Get(form, "fields")).Any(f => Json.Str(f, "kind") == "column"), "operation_form returns typed fields");
+            var preview = engine.CallObjectAsync("preview_operation", D("dataset_id", id, "operation_id", "audit_benford_law", "values", D("column", "Amount"))).Result;
+            Check(Json.Str(preview, "error") == "" && Json.Obj(Json.Get(preview, "report")) != null, "preview returns rows and a report");
+            var conds = new List<object> { D("column", "Amount", "operator", ">=", "value", 1000.0) };
+            var fp = engine.CallObjectAsync("preview_operation", D("dataset_id", id, "operation_id", "filter_advanced", "values", D("conditions", conds))).Result;
+            Check(Json.Str(fp, "error") == "" && Json.Int(fp, "rows_after") < amounts.Length, "condition builder values preview: " + Json.Int(fp, "rows_after") + " rows");
+
+            Step("run with form values, steps, report");
+            var applied = engine.CallObjectAsync("run_operation", D("dataset_id", id, "operation_id", "audit_benford_law", "values", D("column", "Amount"))).Result;
+            int n = Json.Int(applied, "steps");
+            var steps = Json.Objects(engine.CallAsync("steps", D("dataset_id", id)).Result).ToList();
+            Check(steps.Count == n && Json.Bool(steps.Last(), "has_report"), "steps list includes the report flag");
+            var rep = engine.CallObjectAsync("step_report", D("dataset_id", id, "step", n)).Result;
+            Check(Json.Str(rep, "verdict").Length > 0, "step_report verdict: " + Json.Str(rep, "verdict"));
+            engine.CallObjectAsync("set_step_enabled", D("dataset_id", id, "step", n, "enabled", false)).Wait();
+            Check(!Json.Bool(Json.Objects(engine.CallAsync("steps", D("dataset_id", id)).Result).Last(), "enabled"), "step switched off");
+            engine.CallObjectAsync("set_step_enabled", D("dataset_id", id, "step", n, "enabled", true)).Wait();
+
+            var newDs = engine.CallObjectAsync("run_operation", D("dataset_id", id, "operation_id", "group_summary",
+                "values", D("group_columns", new List<object> { "Description" }, "value_column", "Amount"), "as_new_dataset", true, "new_name", "By_description")).Result;
+            Check(Json.Bool(newDs, "created_dataset") && Json.Int(newDs, "rows") == 2, "operation as a new dataset");
+
+            var outl = engine.CallObjectAsync("run_operation", D("dataset_id", id, "operation_id", "audit_outlier_detection", "params", D("column", "Amount"))).Result;
+            var findings = Json.Objects(engine.CallAsync("findings").Result).ToList();
+            Check(findings.Any(f => Json.Str(f, "column") == "is_outlier"), "findings list the outlier flag");
+
+            Step("chart, report, project save/open");
+            var chart = engine.CallObjectAsync("chart", D("dataset_id", id, "chart_type", "histogram", "params", D("column", "Amount"))).Result;
+            Check(File.Exists(Json.Str(chart, "path")) && new FileInfo(Json.Str(chart, "path")).Length > 3000, "chart PNG rendered");
+            var html = Path.Combine(Path.GetTempPath(), "caat_smoke_report.html");
+            engine.CallObjectAsync("export_report", D("path", html, "title", "Smoke")).Wait();
+            Check(File.ReadAllText(html).Contains("Audit trail"), "engagement report written");
+            var caat = Path.Combine(Path.GetTempPath(), "caat_smoke.caat");
+            engine.CallObjectAsync("save_project", D("path", caat)).Wait();
+            engine.CallObjectAsync("new_project", D("name", "Empty")).Wait();
+            var opened = engine.CallObjectAsync("open_project", D("path", caat)).Result;
+            Check(Json.Arr(Json.Get(opened, "datasets")).Length == 3, "project saved and reopened with its datasets");
         }
         Console.WriteLine(failures == 0 ? "ALL PASSED" : failures + " FAILED");
         return failures == 0 ? 0 : 1;

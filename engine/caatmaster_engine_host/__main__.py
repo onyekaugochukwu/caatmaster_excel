@@ -22,6 +22,9 @@ def main(argv=None) -> int:
     from core import app_settings
     app_settings.use_json_backend()
 
+    import os
+    os.environ.setdefault("MPLBACKEND", "Agg")   # charts are rendered to PNG files
+
     from .server import run
     run(args.workdir)
     return 0
