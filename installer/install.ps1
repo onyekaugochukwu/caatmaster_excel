@@ -3,7 +3,7 @@
   Installs CaatMaster for Excel for the current user (no admin rights needed).
 
 .DESCRIPTION
-  Copies the add-in and engine to %LOCALAPPDATA%\Programs\CaatMaster and tells
+  Copies the add-in and engine to %LOCALAPPDATA%\Programs\CaatMaster for Excel and tells
   Excel to load the add-in at startup (HKCU ...\Excel\Options\OPENn). Picks the
   32- or 64-bit add-in to match the installed Office.
 
@@ -16,7 +16,7 @@
 [CmdletBinding()]
 param(
     [string]$Source = $PSScriptRoot,
-    [string]$Target = (Join-Path $env:LOCALAPPDATA "Programs\CaatMaster")
+    [string]$Target = (Join-Path $env:LOCALAPPDATA "Programs\CaatMaster for Excel")
 )
 $ErrorActionPreference = "Stop"
 

@@ -6,7 +6,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$Target = (Join-Path $env:LOCALAPPDATA "Programs\CaatMaster"),
+    [string]$Target = (Join-Path $env:LOCALAPPDATA "Programs\CaatMaster for Excel"),
     [switch]$RemoveData
 )
 $ErrorActionPreference = "Stop"

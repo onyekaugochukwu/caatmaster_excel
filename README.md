@@ -97,9 +97,20 @@ the add-in, the protocol smoke test against both the source and the frozen
 engine, then a downloadable artifact containing the `.xll` files, the engine
 folder, the install scripts and the smoke-test checklist.
 
-To install from that artifact: close Excel, unzip, run
-`powershell -ExecutionPolicy Bypass -File .\install.ps1`, start Excel.
-`uninstall.ps1` removes it (`-RemoveData` also deletes settings and logs).
+## Install
+
+Download **`CaatMaster-Excel-Setup-<version>.exe`** from the
+[Releases](https://github.com/onyekaugochukwu/caatmaster_excel/releases) page and run it.
+It installs for your Windows user only (no administrator rights) into
+`%LOCALAPPDATA%\Programs\CaatMaster for Excel`, picks the add-in matching your
+Office (32- or 64-bit), and tells Excel to load it. Python and every library are
+bundled inside that folder; nothing is installed system-wide.
+
+Uninstall from **Settings › Apps › CaatMaster for Excel**: it removes the folder and
+the Excel registration, and asks whether to also delete settings and logs.
+
+Releases are published automatically when a `v*` tag is pushed; every push to
+`main` also attaches the installer to its Actions run.
 
 ## Known gaps (next steps)
 
